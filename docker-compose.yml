@@ -142,6 +142,7 @@ services:
       LLM_URL: ${LLM_URL:-}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_KEY: ${LLM_KEY:-}
+      LLM_OPTIONS: ${LLM_OPTIONS:-{"max_tokens":1000}}
     command: python -m app.triage.worker
 
   # A city that moves by itself. Start it with: docker compose --profile demo up

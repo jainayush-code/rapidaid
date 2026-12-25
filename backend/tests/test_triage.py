@@ -4,6 +4,7 @@ import logging
 import secrets
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import httpx2
@@ -260,3 +261,33 @@ def test_only_a_dispatcher_may_change_a_severity(city: City, signed_in: SignedIn
     )
     [(action, target)] = sql("SELECT action, target FROM audit_log")
     assert action == "incident.severity_changed" and "P3 to P1" in target
+
+
+def test_measuring_the_model_goes_on_where_it_stopped(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A free service allows so many calls a day. The second run must not ask again."""
+    allowed, asked = 50, 0
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        nonlocal asked
+        if asked >= allowed:
+            return httpx2.Response(429)
+        asked += 1
+        return says(GOOD)(request)
+
+    monkeypatch.setattr(evaluate, "ANSWERS_FILE", tmp_path / "answers.txt")
+    monkeypatch.setattr(evaluate, "LanguageModel", lambda settings: model(answer))
+    monkeypatch.setenv("LLM_PER_MINUTE", "600000")
+    monkeypatch.setenv("LLM_LABEL", "a stand-in")
+    every = evaluate.cases()
+    wanted = sum(case.part != "development" for case in every)
+    settings = configured()
+    with pytest.raises(evaluate.Unfinished, match=f"{wanted - 50} of {wanted} .* limit"):
+        asyncio.run(evaluate.ask_model(settings, every))
+    allowed = 1000
+    opinions, run = asyncio.run(evaluate.ask_model(settings, every))
+    assert asked == wanted
+    assert (run.calls, run.unusable, run.model) == (wanted, 0, "a stand-in")
+    assert run.tokens_in == 400 * wanted
+    assert set(opinions) == {case.text for case in every if case.part != "development"}

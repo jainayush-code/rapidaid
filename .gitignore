@@ -12,3 +12,4 @@ test-results/
 .terraform/
 *.tfstate*
 *.tfvars
+.triage-answers.txt

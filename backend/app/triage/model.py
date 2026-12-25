@@ -67,6 +67,7 @@ class Usage:
     failures: int = 0
     tokens_in: int = 0
     tokens_out: int = 0
+    limited: int = 0  # refused because of too many requests
 
 
 class LanguageModel:
@@ -105,6 +106,8 @@ class LanguageModel:
             # Only the kind of error: its text could repeat the note or the key.
             log.warning("no second opinion: %s", type(e).__name__)
             self.usage.failures += 1
+            if isinstance(e, httpx2.HTTPStatusError) and e.response.status_code == 429:
+                self.usage.limited += 1
             self.in_a_row += 1
             if self.in_a_row >= FAILURES_TO_REST:
                 self.resting_until = time.monotonic() + REST_SECONDS
