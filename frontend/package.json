@@ -13,7 +13,10 @@
     "types": "npx -y -p typescript@5 -p openapi-typescript@7 openapi-typescript ../backend/openapi.json -o src/schema.d.ts"
   },
   "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
+    "@fontsource/barlow-semi-condensed": "^6.0.0",
     "@tanstack/react-query": "^5.108.9",
+    "lucide-react": "^1.96.0",
     "maplibre-gl": "^6.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
+import { Dices } from "lucide-react";
 import { useState } from "react";
 import { api, type PublishedResults, type SimulatedDay, type Strategy } from "../api";
 import { ReachCurve } from "../ReachCurve";
-import { Button, Card, Problem, Select } from "../ui";
+import { Button, Card, Loading, Problem, Select, Wide } from "../ui";
 import { SCENARIO, STRATEGY } from "../words";
 
 type Measure = keyof SimulatedDay["results"][number]["summary"];
@@ -38,7 +39,7 @@ export function Comparison() {
   return (
     <>
       <Card title="Compare dispatch strategies">
-        <p>
+        <p className="max-w-3xl text-quiet">
           An invented city with 20 units is played from midnight to midnight, once per strategy.
           Patients, roads and drivers are the same each time, so only the choice of unit differs.
           Nothing here touches the live city.
@@ -64,6 +65,8 @@ export function Comparison() {
           />
           <Button
             tone="main"
+            icon={Dices}
+            className="min-h-12"
             disabled={day.isFetching}
             onClick={() => setSeed((seed % LAST_DAY) + 1)}
           >
@@ -71,7 +74,7 @@ export function Comparison() {
           </Button>
         </div>
         <Problem error={day.error} />
-        {!day.data && !day.error && <p role="status">Playing the day…</p>}
+        {!day.data && !day.error && <Loading>Playing the day…</Loading>}
         {day.data && (
           <div className={`grid gap-6 lg:grid-cols-2 ${day.isPlaceholderData ? "opacity-50" : ""}`}>
             <ReachCurve minutes={day.data.minutes} results={pair} />
@@ -86,16 +89,16 @@ export function Comparison() {
 
 function DayTable({ day, pair }: { day: SimulatedDay; pair: SimulatedDay["results"] }) {
   return (
-    <div className="overflow-x-auto">
+    <Wide label="This day">
       <table className="w-full text-left">
         <caption className="pb-2 text-left text-sm text-quiet">
           Day {day.seed}: {day.incidents} patients. Time from the SOS until a unit arrives.
         </caption>
         <thead>
           <tr className="text-sm text-quiet">
-            <th className="py-2 pr-4 font-normal">Measure</th>
+            <th className="py-2 pr-4 font-semibold">Measure</th>
             {pair.map((result) => (
-              <th key={result.strategy} className="py-2 pr-4 font-normal">
+              <th key={result.strategy} className="py-2 pr-4 font-semibold">
                 {STRATEGY[result.strategy]}
               </th>
             ))}
@@ -106,7 +109,7 @@ function DayTable({ day, pair }: { day: SimulatedDay; pair: SimulatedDay["result
             <tr key={measure} className="border-t border-line">
               <td className="py-2 pr-4">{MEASURES[measure]}</td>
               {pair.map((result) => (
-                <td key={result.strategy} className="py-2 pr-4">
+                <td key={result.strategy} className="py-2 pr-4 font-semibold">
                   {show(measure, result.summary[measure])}
                 </td>
               ))}
@@ -124,7 +127,7 @@ function DayTable({ day, pair }: { day: SimulatedDay; pair: SimulatedDay["result
           ))}
         </tbody>
       </table>
-    </div>
+    </Wide>
   );
 }
 
@@ -138,21 +141,21 @@ function Published() {
   if (!published.data) return null;
   return (
     <Card title={`Results over ${published.data.days} days`}>
-      <p>
+      <p className="max-w-3xl text-quiet">
         One day can be luck. These are averages, with the 95% range of the difference from nearest
         first. A range that crosses zero means no clear difference.
       </p>
       {published.data.scenarios.map((result) => (
-        <div key={result.scenario} className="overflow-x-auto">
+        <Wide key={result.scenario} label={SCENARIO[result.scenario]}>
           <table className="w-full text-left">
             <caption className="pb-2 text-left font-semibold">
               {SCENARIO[result.scenario]}, {result.incidents.toLocaleString()} patients
             </caption>
             <thead>
               <tr className="text-sm text-quiet">
-                <th className="py-2 pr-4 font-normal">Measure</th>
+                <th className="py-2 pr-4 font-semibold">Measure</th>
                 {result.strategies.map(({ strategy }) => (
-                  <th key={strategy} className="py-2 pr-4 font-normal">
+                  <th key={strategy} className="py-2 pr-4 font-semibold">
                     {STRATEGY[strategy]}
                   </th>
                 ))}
@@ -176,7 +179,7 @@ function Published() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Wide>
       ))}
     </Card>
   );

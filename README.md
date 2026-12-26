@@ -10,6 +10,11 @@ needed. It runs on one small server, so please be patient if several people visi
 
 ![The control room during a major accident: a queue of cases, moving ambulances on a map, and the reasons for the chosen unit](docs/images/control-room.png)
 
+Each role gets the screen its situation needs. Below: a caller waiting, and a driver with a new
+call and on the way. [How the interface was designed](docs/design.md).
+
+![Three phone screens: the caller sees 9 minutes and an ambulance on a progress line; the driver sees a ring counting down 24 seconds, then a map with 3.2 km left](docs/images/phones.png)
+
 ## Results
 
 Each number has a script that reproduces it.
@@ -161,12 +166,12 @@ Load test, on a separate copy: `python load-tests/run.py`. Simulator, from `back
 |---|---|
 | `backend` | FastAPI application and tests |
 | `frontend` | React web app |
-| `e2e` | Browser tests of whole trips |
+| `e2e` | Browser tests of whole trips, and of contrast and structure on every screen |
 | `drills` | Breaks each part on purpose and checks that no patient is lost |
 | `simulator` | Results and assumptions of the city simulator |
 | `load-tests` | One busy minute against the whole system, with results |
 | `infra` | Dashboards and alert rules, and Terraform for a live server |
 | `docs/decisions` | Why the system is built this way |
-| `docs/screens` | Screen sketches: open `index.html` in a browser |
+| `docs/design.md` | One screen per role: colours, type, movement and why |
 | `docs/engineering-log.md` | Bugs, causes and fixes |
 | `docs/demo-script.md` | A two-minute tour |

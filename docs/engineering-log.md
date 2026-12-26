@@ -145,3 +145,12 @@ Write what you saw, the cause, the fix, and the test that now prevents it.
 - **Test:** `the choice survives a reload`.
 - **Lesson:** where a mistake could cost someone their ambulance, the way back must survive anything
   the person does with their phone.
+
+## 26 December 2026: a table nobody could reach
+
+- **Saw:** the new accessibility test failed on the reports, on a phone-sized screen.
+- **Cause:** a wide table scrolls sideways inside its card. A finger can move it, a keyboard could
+  not, so its last columns did not exist for some people.
+- **Fix:** one shared part, `Wide`, that can be focused and scrolled with the arrow keys.
+- **Test:** `control room and admin: everyone can read it, and it fits a phone`.
+- **Lesson:** looking at a screen shows how it looks to me. Only a test shows who cannot use it.

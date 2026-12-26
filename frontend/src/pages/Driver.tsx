@@ -1,15 +1,30 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import {
+  ArrowUpRight,
+  BedDouble,
+  Check,
+  FileText,
+  Pause,
+  Play,
+  Power,
+  TriangleAlert,
+  Wrench,
+} from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { AmbulanceArt } from "../Art";
 import { ApiError, api, type Place, type Step, type Trip, type Unit } from "../api";
 import { metresBetween, minutes, moveTowards } from "../geo";
+import { LiveMap, type MapPicture } from "../LiveMap";
 import { useNow, useSocket } from "../live";
-import { Button, Card, Problem, Severity, Stale } from "../ui";
+import { Button, KindIcon, LiveDot, Loading, MedicalNote, Problem, Severity, Stale } from "../ui";
 import { KIND } from "../words";
 
 const FALLBACK: Place = { latitude: 26.91, longitude: 75.79 };
 const REPORT_EVERY = 2000;
 const REPORT_WITHOUT_SOCKET = 10_000; // dispatch ignores units silent for 30 seconds
 const DEMO_METRES_PER_SECOND = 150; // about 18 times city speed, to keep a demo short
+
+type Spot = Place & { left: number };
 
 const goalOf = (trip: Trip): Place | null =>
   trip.status === "accepted" ? trip : trip.status === "to_hospital" ? trip.hospital : null;
@@ -71,10 +86,10 @@ export function Driver() {
   const [driving, setDriving] = useState(true);
   const goal = trip.data ? goalOf(trip.data) : null;
   const goalKey = goal ? `${goal.latitude},${goal.longitude}` : null;
-  const [left, setLeft] = useState<number | null>(null);
+  const [spot, setSpot] = useState<Spot | null>(null);
   useEffect(() => {
     if (goalKey === null) {
-      setLeft(null);
+      setSpot(null);
       return;
     }
     const [latitude, longitude] = goalKey.split(",").map(Number) as [number, number];
@@ -82,7 +97,7 @@ export function Driver() {
     const step = () => {
       if (!position.current) return;
       if (driving) position.current = moveTowards(position.current, end, DEMO_METRES_PER_SECOND);
-      setLeft(metresBetween(position.current, end));
+      setSpot({ ...position.current, left: metresBetween(position.current, end) });
     };
     step();
     const timer = setInterval(step, 1000);
@@ -109,7 +124,7 @@ export function Driver() {
     onSettled: refetch,
   });
 
-  if (unit.isPending || trip.isPending) return <p role="status">Loading…</p>;
+  if (unit.isPending || trip.isPending) return <Loading>Loading…</Loading>;
   if (!unit.data) return <Problem error={unit.error} />;
   return (
     <>
@@ -119,7 +134,8 @@ export function Driver() {
           key={trip.data.id}
           trip={trip.data}
           readAt={trip.dataUpdatedAt}
-          metresLeft={left}
+          spot={spot}
+          registration={unit.data.registration}
           driving={driving}
           onDriving={setDriving}
           position={position}
@@ -129,27 +145,47 @@ export function Driver() {
           onChanged={refetch}
         />
       ) : (
-        <Card title={working ? "You are online" : "You are offline"}>
-          {taken && (
-            <p role="status" className="font-semibold">
-              That call is no longer yours. It ran out of time, was cancelled or went to another
-              unit.
+        <div className="grid min-h-[calc(100dvh-11rem)] grid-rows-[1fr_auto] gap-5">
+          <div className="grid content-center justify-items-center gap-4 text-center">
+            {taken && (
+              <p
+                role="status"
+                className="animate-enter rounded-xl border border-warning bg-card p-4 text-left text-lg font-semibold text-warning"
+              >
+                That call is no longer yours. It ran out of time, was cancelled or went to another
+                unit.
+              </p>
+            )}
+            <div className="relative w-full max-w-sm">
+              <AmbulanceArt moving={working} className={working ? "" : "opacity-50 grayscale"} />
+              <div className="livery mx-auto w-4/5 rounded-full [--square:4px]" />
+            </div>
+            <h2 className="mt-2 text-5xl font-bold">
+              {working ? "You are online" : "You are offline"}
+            </h2>
+            <p className="max-w-sm text-lg text-quiet">
+              Unit <strong className="text-ink">{unit.data.registration}</strong>,{" "}
+              {unit.data.equipment}.{" "}
+              {working
+                ? "Waiting for the next call. Keep this screen open so you stay visible."
+                : "Go online to receive calls."}
             </p>
-          )}
-          <p>
-            Unit {unit.data.registration}, {unit.data.equipment}.{" "}
-            {working
-              ? "Waiting for the next call. Keep this screen open so you stay visible."
-              : "Go online to receive calls."}
-          </p>
-          {working && (
-            <p className={socket.connected ? "text-good" : "text-warning"}>
-              {socket.connected ? "Live position is on." : "Connecting the live position…"}
-            </p>
-          )}
-          <Problem error={shift.error} />
+            {working && (
+              <p
+                className={`flex items-center gap-2 font-semibold ${socket.connected ? "text-good" : "text-warning"}`}
+              >
+                <LiveDot on={socket.connected} />
+                <span>
+                  {socket.connected ? "Live position is on." : "Connecting the live position…"}
+                </span>
+              </p>
+            )}
+            <Problem error={shift.error} />
+          </div>
           <Button
+            icon={Power}
             tone={working ? "plain" : "main"}
+            className="min-h-18 rounded-2xl font-sign text-2xl"
             disabled={shift.isPending}
             onClick={() => {
               setTaken(false);
@@ -158,7 +194,7 @@ export function Driver() {
           >
             {working ? "Go offline" : "Go online"}
           </Button>
-        </Card>
+        </div>
       )}
     </>
   );
@@ -173,7 +209,8 @@ const NEXT: Partial<Record<Trip["status"], { step: Step; button: string; title: 
 type TripCardProps = {
   trip: Trip;
   readAt: number;
-  metresLeft: number | null;
+  spot: Spot | null;
+  registration: string;
   driving: boolean;
   onDriving: (driving: boolean) => void;
   position: { current: Place | null };
@@ -182,7 +219,8 @@ type TripCardProps = {
 };
 
 function TripCard(props: TripCardProps) {
-  const { trip, readAt, metresLeft, driving, onDriving, position, onEnded, onChanged } = props;
+  const { trip, readAt, spot, registration, driving, onDriving, position, onEnded, onChanged } =
+    props;
   const now = useNow(250);
   const [broken, setBroken] = useState(false);
   const act = useMutation({
@@ -209,82 +247,92 @@ function TripCard(props: TripCardProps) {
   const next = NEXT[trip.status];
   const goal = goalOf(trip);
   const left = Math.max(0, Math.ceil((trip.seconds_to_answer ?? 0) - (now - readAt) / 1000));
+  const picture = useMemo(() => drawTrip(trip, registration, spot), [trip, registration, spot]);
+  useEffect(() => {
+    // A phone on the dashboard is felt and heard before it is read.
+    if (trip.status === "offered") navigator.vibrate?.([300, 150, 300]);
+  }, [trip.status]);
+
   return (
-    <Card>
-      {trip.called_back && (
-        <p role="alert" className="font-semibold text-critical">
-          Change of plan: this patient is in mortal danger and you are close. Another unit will go
-          to your last patient.
-        </p>
-      )}
-      <p className="flex items-center gap-2 text-lg font-semibold">
-        <Severity level={trip.severity} /> {KIND[trip.kind]}
-      </p>
-      {next ? (
-        <h2 className="text-2xl font-bold">{next.title}</h2>
-      ) : (
-        <h2 className="text-2xl font-bold">
-          <span role="timer">{left} s</span>{" "}
-          <span className="text-base font-normal text-quiet">left to answer</span>
-        </h2>
-      )}
-      {trip.patient_aboard && trip.status !== "to_hospital" && (
-        <p className="font-semibold text-warning">
-          The patient is inside another ambulance that has stopped. Collect them there.
-        </p>
-      )}
-      <dl className="grid gap-3">
-        <div>
-          <dt className="text-sm text-quiet">Patient</dt>
-          <dd>
-            {trip.travel_seconds !== null && !next && (
-              <strong>About {minutes(trip.travel_seconds)} away. </strong>
-            )}
-            {trip.latitude.toFixed(4)}, {trip.longitude.toFixed(4)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-sm text-quiet">Hospital</dt>
-          <dd>{trip.hospital?.name ?? "No free bed yet. Still looking."}</dd>
-        </div>
-      </dl>
-      {goal && metresLeft !== null && (
-        <div className="grid gap-2">
-          <p>
-            <strong>{(metresLeft / 1000).toFixed(1)} km left.</strong>{" "}
-            <span className="text-sm text-quiet">
-              Demo driving, in a straight line and sped up.
-            </span>
+    <article className="grid min-h-[calc(100dvh-11rem)] animate-enter grid-rows-[1fr_auto] gap-4">
+      <div className="grid content-start gap-4">
+        {trip.called_back && (
+          <p role="alert" className="rounded-xl bg-alarm p-4 text-lg font-semibold text-white">
+            Change of plan: this patient is in mortal danger and you are close. Another unit will go
+            to your last patient.
           </p>
-          <div className="grid grid-cols-2 gap-2">
-            <Button onClick={() => onDriving(!driving)}>{driving ? "Stop" : "Drive on"}</Button>
-            <a
-              className="grid min-h-12 place-items-center rounded-lg border border-line font-semibold"
-              href={`https://www.openstreetmap.org/directions?to=${goal.latitude}%2C${goal.longitude}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open navigation
-            </a>
-          </div>
-        </div>
-      )}
-      {next &&
-        (note.data ? (
-          <p className="rounded-lg border border-line p-3">
-            {note.data.note ?? "No medical note."}
+        )}
+        {next ? <h2 className="text-4xl font-bold">{next.title}</h2> : <Countdown left={left} />}
+        <p className="flex items-center gap-3 text-2xl font-semibold">
+          <Severity level={trip.severity} large />
+          <KindIcon kind={trip.kind} className="size-7 text-quiet" /> {KIND[trip.kind]}
+        </p>
+        {trip.patient_aboard && trip.status !== "to_hospital" && (
+          <p className="flex gap-2 text-lg font-semibold text-warning">
+            <TriangleAlert aria-hidden="true" className="mt-1 size-5 shrink-0" />
+            The patient is inside another ambulance that has stopped. Collect them there.
           </p>
-        ) : (
-          <Button onClick={() => note.mutate()}>Read medical note</Button>
-        ))}
-      <Problem error={act.error ?? note.error} />
-      {next ? (
-        <>
-          <Button tone="main" disabled={act.isPending} onClick={() => act.mutate(next.step)}>
-            {next.button}
-          </Button>
-          {broken ? (
-            <div className="grid gap-2 rounded-lg border border-line p-3">
+        )}
+        {goal && spot && (
+          <section
+            aria-label="The way there"
+            className="overflow-hidden rounded-xl border border-line bg-card"
+          >
+            <div className="h-56">
+              <LiveMap picture={picture} selected={trip.incident_id} />
+            </div>
+            <div className="grid gap-3 p-4">
+              <p>
+                <strong className="font-sign text-4xl leading-none">
+                  {(spot.left / 1000).toFixed(1)} km left.
+                </strong>{" "}
+                <span className="block text-sm text-quiet">
+                  Demo driving, in a straight line and sped up.
+                </span>
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button icon={driving ? Pause : Play} onClick={() => onDriving(!driving)}>
+                  {driving ? "Stop" : "Drive on"}
+                </Button>
+                <a
+                  className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-edge px-2 text-center leading-tight font-semibold hover:bg-sunk"
+                  href={`https://www.openstreetmap.org/directions?to=${goal.latitude}%2C${goal.longitude}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open navigation
+                  <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+                </a>
+              </div>
+            </div>
+          </section>
+        )}
+        <dl className="grid gap-2 *:rounded-xl *:border *:border-line *:bg-card *:px-4 *:py-3">
+          {trip.status !== "to_hospital" && (
+            <Line name="Patient">
+              {trip.travel_seconds !== null && !next && (
+                <strong className="block font-sign text-3xl">
+                  About {minutes(trip.travel_seconds)} away.{" "}
+                </strong>
+              )}
+              {trip.latitude.toFixed(4)}, {trip.longitude.toFixed(4)}
+            </Line>
+          )}
+          <Line name="Hospital" icon={<BedDouble aria-hidden="true" className="size-5" />}>
+            {trip.hospital?.name ?? "No free bed yet. Still looking."}
+          </Line>
+        </dl>
+        {next &&
+          (note.data ? (
+            <MedicalNote note={note.data.note} />
+          ) : (
+            <Button icon={FileText} disabled={note.isPending} onClick={() => note.mutate()}>
+              Read medical note
+            </Button>
+          ))}
+        {next &&
+          (broken ? (
+            <div className="grid animate-enter gap-2 rounded-xl border border-warning bg-card p-4">
               <p>Another ambulance will take over and you will go offline.</p>
               <div className="grid grid-cols-2 gap-2">
                 <Button
@@ -298,24 +346,125 @@ function TripCard(props: TripCardProps) {
               </div>
             </div>
           ) : (
-            <Button onClick={() => setBroken(true)}>Report a breakdown</Button>
-          )}
-        </>
-      ) : (
-        <div className="grid gap-2">
+            <Button
+              tone="quiet"
+              icon={Wrench}
+              className="text-quiet"
+              onClick={() => setBroken(true)}
+            >
+              Report a breakdown
+            </Button>
+          ))}
+      </div>
+      <div className="sticky bottom-0 -mx-4 grid gap-2 border-t border-line bg-page px-4 py-3 sm:-mx-6 sm:px-6">
+        <Problem error={act.error ?? note.error} />
+        {next ? (
           <Button
             tone="main"
-            className="min-h-16 text-xl"
-            disabled={act.isPending || left === 0}
-            onClick={() => act.mutate("accept")}
+            icon={Check}
+            className="min-h-18 rounded-2xl font-sign text-2xl"
+            disabled={act.isPending}
+            onClick={() => act.mutate(next.step)}
           >
-            Accept
+            {next.button}
           </Button>
-          <Button disabled={act.isPending || left === 0} onClick={() => act.mutate("reject")}>
-            Reject
-          </Button>
-        </div>
-      )}
-    </Card>
+        ) : (
+          <div className="grid grid-cols-[1fr_2fr] gap-2">
+            <Button
+              className="min-h-20 rounded-2xl font-sign text-2xl"
+              disabled={act.isPending || left === 0}
+              onClick={() => act.mutate("reject")}
+            >
+              Reject
+            </Button>
+            <Button
+              tone="main"
+              className="min-h-20 rounded-2xl font-sign text-3xl"
+              disabled={act.isPending || left === 0}
+              onClick={() => act.mutate("accept")}
+            >
+              Accept
+            </Button>
+          </div>
+        )}
+      </div>
+    </article>
   );
+}
+
+function Line({ name, icon, children }: { name: string; icon?: ReactNode; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="flex items-center gap-1.5 text-sm text-quiet">
+        {icon}
+        {name}
+      </dt>
+      <dd className="text-lg font-semibold">{children}</dd>
+    </div>
+  );
+}
+
+const RADIUS = 88;
+const AROUND = 2 * Math.PI * RADIUS;
+
+/** A ring that empties, so the time left can be seen without reading. */
+function Countdown({ left }: { left: number }) {
+  // The first number seen is the longest wait this screen knows about.
+  const [full, setFull] = useState(left);
+  if (left > full) setFull(left);
+  const share = full === 0 ? 0 : left / full;
+  return (
+    <div className="grid justify-items-center gap-1">
+      <div className="relative size-52">
+        <svg viewBox="0 0 200 200" aria-hidden="true" className="size-full -rotate-90">
+          <circle
+            cx="100"
+            cy="100"
+            r={RADIUS}
+            fill="none"
+            strokeWidth="14"
+            className="stroke-line"
+          />
+          <circle
+            cx="100"
+            cy="100"
+            r={RADIUS}
+            fill="none"
+            strokeWidth="14"
+            strokeLinecap="round"
+            strokeDasharray={AROUND}
+            strokeDashoffset={AROUND * (1 - share)}
+            className={`transition-[stroke-dashoffset] duration-1000 ease-linear ${left <= 5 ? "stroke-alarm" : "stroke-pick"}`}
+          />
+        </svg>
+        <h2 className="absolute inset-0 grid place-content-center text-center">
+          <span role="timer" className="text-7xl leading-none font-bold">
+            {left} s
+          </span>{" "}
+          <span className="font-sans text-base font-normal text-quiet">left to answer</span>
+        </h2>
+      </div>
+      <p className="font-sign text-2xl font-bold">New call</p>
+    </div>
+  );
+}
+
+function drawTrip(trip: Trip, registration: string, spot: Spot | null): MapPicture | null {
+  if (!spot) return null;
+  const { latitude, longitude, hospital } = trip;
+  return {
+    units: [{ ...spot, id: 1, registration, seen_seconds_ago: 0, incident_id: trip.incident_id }],
+    incidents: [
+      {
+        id: trip.incident_id,
+        severity: trip.severity,
+        status: trip.status === "to_hospital" ? "to_hospital" : "accepted",
+        latitude,
+        longitude,
+        unit_id: 1,
+        hospital_id: 1,
+      },
+    ],
+    hospitals: hospital ? [{ ...hospital, id: 1 }] : [],
+  };
 }

@@ -105,7 +105,7 @@ export function ReachCurve({ minutes, results }: Props) {
             points={result.reached.map((p, i) => `${x(minutes[i] ?? 0)},${y(p)}`).join(" ")}
             fill="none"
             stroke={STRATEGY_COLOUR[result.strategy]}
-            strokeWidth={2}
+            strokeWidth={2.5}
             strokeLinejoin="round"
           />
         ))}
@@ -117,7 +117,7 @@ export function ReachCurve({ minutes, results }: Props) {
               cy={y(result.reached[at ?? 0] ?? 0)}
               r={4}
               fill={STRATEGY_COLOUR[result.strategy]}
-              className="stroke-white"
+              className="stroke-card"
               strokeWidth={2}
             />
           ))}

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { fetchReadiness, type Readiness } from "./status";
+import { LiveDot } from "./ui";
 
 const HEADLINE: Record<Readiness["status"], string> = {
   ready: "All systems running",
@@ -15,7 +16,7 @@ const TONE: Record<Readiness["status"], string> = {
 
 function Part({ name, up }: { name: string; up: boolean }) {
   return (
-    <li className="flex justify-between border-t border-line py-3">
+    <li className="flex justify-between gap-2 border-t border-line py-2 text-sm">
       <span>{name}</span>
       <span className={up ? "text-good" : "font-semibold text-critical"}>
         {up ? "Running" : "Down"}
@@ -42,8 +43,12 @@ export function SystemStatus() {
   }
   return (
     <>
-      <p role="status" className={`mb-4 text-lg font-semibold ${TONE[data.status]}`}>
-        {HEADLINE[data.status]}
+      <p
+        role="status"
+        className={`mb-3 flex items-center gap-2 font-semibold ${TONE[data.status]}`}
+      >
+        <LiveDot on={data.status === "ready"} />
+        <span>{HEADLINE[data.status]}</span>
       </p>
       <ul>
         <Part name="API" up />

@@ -120,6 +120,7 @@ vi.mock("./CityMap", () => ({ default: () => <p>map</p> }));
 
 beforeEach(() => {
   FakeSocket.all = [];
+  localStorage.clear();
   vi.stubGlobal("WebSocket", FakeSocket);
   vi.stubGlobal("navigator", { locks: { request: (_: string, work: () => unknown) => work() } });
 });
@@ -176,10 +177,9 @@ test("a lost reply is retried with the same key", async () => {
       return Response.json(INCIDENT, { status: 202 });
     },
   });
-  const place = await screen.findByLabelText(/Where are you/);
-  fireEvent.change(place, { target: { value: "Old Market" } });
+  fireEvent.click(await screen.findByLabelText("Old Market"));
   for (const answer of screen.getAllByLabelText("No")) fireEvent.click(answer);
-  fireEvent.change(screen.getByLabelText("What happened?"), { target: { value: "illness" } });
+  fireEvent.click(screen.getByLabelText("Sudden illness"));
   fireEvent.click(screen.getByRole("button", { name: "Send SOS" }));
 
   expect(await screen.findByText("Finding an ambulance", {}, { timeout: 4000 })).toBeTruthy();
@@ -200,11 +200,9 @@ test("a failed SOS says clearly that no help is coming", async () => {
     "GET /incidents": () => Response.json({ items: [] }),
     "POST /incidents": down,
   });
-  fireEvent.change(await screen.findByLabelText(/Where are you/), {
-    target: { value: "Old Market" },
-  });
+  fireEvent.click(await screen.findByLabelText("Old Market"));
   for (const answer of screen.getAllByLabelText("No")) fireEvent.click(answer);
-  fireEvent.change(screen.getByLabelText("What happened?"), { target: { value: "illness" } });
+  fireEvent.click(screen.getByLabelText("Sudden illness"));
   fireEvent.click(screen.getByRole("button", { name: "Send SOS" }));
   const alert = await screen.findByText("Your request was not sent.", {}, { timeout: 8000 });
   expect(alert.parentElement?.textContent).toContain("Phone your local emergency number now");
@@ -226,6 +224,20 @@ test("updates show what is new, and reading them clears only those", async () =>
   expect(await screen.findByText("Updates")).toBeTruthy();
   const sent = calls.find((call) => call.route === "POST /notifications/read");
   expect(sent?.init.body).toBe('{"id":9}');
+});
+
+test("each role starts in its own colours, and a choice is remembered", async () => {
+  const routes = { "POST /auth/refresh": TOKEN, "GET /auth/me": me("dispatcher") };
+  show(<App />, routes);
+  fireEvent.click(await screen.findByRole("button", { name: "Use day colours" }));
+  expect(document.documentElement.dataset.theme).toBe("light");
+  cleanup();
+  show(<App />, routes);
+  await screen.findByRole("button", { name: "Sign out" });
+  expect(document.documentElement.dataset.theme).toBe("light");
+  cleanup();
+  show(<App />, { ...routes, "GET /auth/me": me("driver") });
+  await waitFor(() => expect(document.documentElement.dataset.theme).toBe("dark"));
 });
 
 test("durations read naturally", () => {

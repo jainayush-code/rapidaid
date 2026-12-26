@@ -9,6 +9,8 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   use: {
     baseURL: process.env.BASE_URL ?? "http://localhost:5173",
+    // Movement is decoration here, and drawing it slows a computer without a graphics card.
+    contextOptions: { reducedMotion: "reduce" },
     actionTimeout: 15_000,
     trace: "retain-on-failure",
   },

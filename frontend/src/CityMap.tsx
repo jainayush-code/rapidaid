@@ -10,30 +10,53 @@ import {
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useRef, useState } from "react";
-import type { LivePicture, LiveUnit, Place } from "./api";
+import type { Place } from "./api";
+import type { MapPicture } from "./LiveMap";
 
 setWorkerUrl(workerUrl);
 
 const QUIET_SECONDS = 30;
-const INK = "#16202e";
-const ACTION = "#1d5fbf";
-const GOOD = "#1c7048";
-const QUIET = "#526070";
-const CRITICAL = "#c02626";
+const LINE = { light: "#1f5fd0", dark: "#ffd42e" };
+const FREE = "#00936a";
+const LOST = "#7b8d94";
 
+type Unit = MapPicture["units"][number];
 type Props = {
-  picture: LivePicture;
+  picture: MapPicture;
+  dark: boolean;
   selected?: number | null;
   onSelect?: (incident: number) => void;
 };
 
-const at = (place: Place): [number, number] => [place.longitude, place.latitude];
-const lost = (unit: LiveUnit) => unit.seen_seconds_ago > QUIET_SECONDS;
+/** Swapping the darkest and the brightest value turns the free day map into a night map. */
+const streets = (dark: boolean) => ({
+  "raster-brightness-min": dark ? 0.92 : 0,
+  "raster-brightness-max": dark ? 0.06 : 1,
+  "raster-hue-rotate": dark ? 180 : 0,
+  "raster-saturation": dark ? -0.55 : -0.35,
+  "raster-contrast": dark ? -0.1 : 0,
+  "raster-opacity": dark ? 0.75 : 0.8,
+});
+const land = (dark: boolean) => (dark ? "#0d1c24" : "#e8efec");
 
-function label(text: string, colour: string, onClick?: () => void) {
+const at = (place: Place): [number, number] => [place.longitude, place.latitude];
+const lost = (unit: Unit) => unit.seen_seconds_ago > QUIET_SECONDS;
+
+const AMBULANCE =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 10H6M8 8v4M14 18V6a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.7a1 1 0 0 0-.2-.6L18.5 8.4a1 1 0 0 0-.8-.4H14"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>';
+
+type Pin = { place: Place; text: string; look: string; id?: number };
+
+function draw({ text, look }: Pin, onClick?: () => void) {
   const element = document.createElement(onClick ? "button" : "div");
-  element.textContent = text;
-  element.style.cssText = `background:${colour};color:#fff;font:600 12px system-ui;padding:3px 7px;border-radius:6px;border:2px solid #fff;white-space:nowrap`;
+  element.className = `pin ${look}`;
+  if (look.includes("pin-unit") || look.includes("pin-lost")) element.innerHTML = AMBULANCE;
+  if (look.includes("pin-hospital")) {
+    const letter = document.createElement("b");
+    letter.textContent = "H ";
+    element.append(letter);
+  }
+  element.append(text);
   if (onClick) {
     element.style.cursor = "pointer";
     element.addEventListener("click", onClick);
@@ -42,7 +65,7 @@ function label(text: string, colour: string, onClick?: () => void) {
 }
 
 /** The line from a unit to where it is going next. */
-function heading(picture: LivePicture, incidentId: number | null | undefined) {
+function heading(picture: MapPicture, incidentId: number | null | undefined) {
   const incident = picture.incidents.find((one) => one.id === incidentId);
   const unit = picture.units.find((one) => one.id === incident?.unit_id);
   if (!incident || !unit) return null;
@@ -51,16 +74,18 @@ function heading(picture: LivePicture, incidentId: number | null | undefined) {
   return goal ? [at(unit), at(goal)] : null;
 }
 
-export default function CityMap({ picture, selected, onSelect }: Props) {
+export default function CityMap({ picture, dark, selected, onSelect }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibre | null>(null);
-  const markers = useRef(new Map<string, Marker>());
+  const markers = useRef(new Map<string, { marker: Marker; drawn: string }>());
   const select = useRef(onSelect);
+  const night = useRef(dark);
   const fitted = useRef("");
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     select.current = onSelect;
+    night.current = dark;
   });
 
   useEffect(() => {
@@ -84,8 +109,8 @@ export default function CityMap({ picture, selected, onSelect }: Props) {
             },
           },
           layers: [
-            { id: "land", type: "background", paint: { "background-color": "#e8ecf1" } },
-            { id: "streets", type: "raster", source: "streets", paint: { "raster-opacity": 0.6 } },
+            { id: "land", type: "background", paint: { "background-color": land(night.current) } },
+            { id: "streets", type: "raster", source: "streets", paint: streets(night.current) },
           ],
         },
       });
@@ -94,6 +119,11 @@ export default function CityMap({ picture, selected, onSelect }: Props) {
       return;
     }
     created.addControl(new NavigationControl({ showCompass: false }));
+    // Markers follow the map at once while it moves, and glide while it stands still.
+    const frame = created.getContainer().classList;
+    frame.add("glide");
+    created.on("movestart", () => frame.remove("glide"));
+    created.on("moveend", () => frame.add("glide"));
     created.on("style.load", () => {
       const empty = { type: "FeatureCollection" as const, features: [] };
       created.addSource("heading", { type: "geojson", data: empty });
@@ -101,7 +131,11 @@ export default function CityMap({ picture, selected, onSelect }: Props) {
         id: "heading",
         type: "line",
         source: "heading",
-        paint: { "line-color": ACTION, "line-width": 3, "line-dasharray": [2, 1.5] },
+        paint: {
+          "line-color": LINE[night.current ? "dark" : "light"],
+          "line-width": 4,
+          "line-dasharray": [2, 1.5],
+        },
       });
       // Free units are drawn as shapes, not page elements, so thousands stay smooth.
       created.addSource("free", { type: "geojson", data: empty });
@@ -111,7 +145,7 @@ export default function CityMap({ picture, selected, onSelect }: Props) {
         source: "free",
         paint: {
           "circle-radius": 7,
-          "circle-color": ["case", ["get", "lost"], QUIET, GOOD],
+          "circle-color": ["case", ["get", "lost"], LOST, FREE],
           "circle-stroke-color": "#fff",
           "circle-stroke-width": 2,
         },
@@ -139,39 +173,56 @@ export default function CityMap({ picture, selected, onSelect }: Props) {
   useEffect(() => {
     const current = map.current;
     if (!current || !ready) return;
-    const wanted = new Map<string, { place: Place; text: string; colour: string; id?: number }>();
+    current.setPaintProperty("land", "background-color", land(dark));
+    for (const [name, value] of Object.entries(streets(dark))) {
+      current.setPaintProperty("streets", name as keyof ReturnType<typeof streets>, value);
+    }
+    current.setPaintProperty("heading", "line-color", LINE[dark ? "dark" : "light"]);
+  }, [dark, ready]);
+
+  useEffect(() => {
+    const current = map.current;
+    if (!current || !ready) return;
+    const wanted = new Map<string, Pin>();
     for (const hospital of picture.hospitals) {
-      wanted.set(`h${hospital.id}`, { place: hospital, text: `H ${hospital.name}`, colour: INK });
+      wanted.set(`h${hospital.id}`, { place: hospital, text: hospital.name, look: "pin-hospital" });
     }
     for (const incident of picture.incidents) {
       const text = `P${incident.severity} #${incident.id}`;
-      const colour = incident.severity === 1 ? CRITICAL : QUIET;
-      wanted.set(`i${incident.id}`, { place: incident, text, colour, id: incident.id });
+      const level = incident.severity <= 2 ? `pin-p${incident.severity}` : "pin-case";
+      const look = incident.id === selected ? `${level} pin-chosen` : level;
+      wanted.set(`i${incident.id}`, { place: incident, text, look, id: incident.id });
     }
-    const free: LiveUnit[] = [];
+    const free: Unit[] = [];
     for (const unit of picture.units) {
       if (unit.incident_id === null) free.push(unit);
       else {
         const text = lost(unit) ? `${unit.registration}, no signal` : unit.registration;
-        wanted.set(`u${unit.id}`, { place: unit, text, colour: lost(unit) ? QUIET : ACTION });
+        wanted.set(`u${unit.id}`, {
+          place: unit,
+          text,
+          look: lost(unit) ? "pin-lost" : "pin-unit",
+        });
       }
     }
 
-    for (const [key, marker] of markers.current) {
+    for (const [key, { marker }] of markers.current) {
       if (wanted.has(key)) continue;
       marker.remove();
       markers.current.delete(key);
     }
-    for (const [key, { place, text, colour, id }] of wanted) {
+    for (const [key, pin] of wanted) {
+      const drawn = `${pin.look} ${pin.text}`;
       const existing = markers.current.get(key);
-      if (existing && existing.getElement().textContent === text) {
-        existing.setLngLat(at(place));
+      if (existing?.drawn === drawn) {
+        existing.marker.setLngLat(at(pin.place));
         continue;
       }
-      existing?.remove();
+      existing?.marker.remove();
+      const { id } = pin;
       const click = id !== undefined && select.current ? () => select.current?.(id) : undefined;
-      const marker = new Marker({ element: label(text, colour, click) });
-      markers.current.set(key, marker.setLngLat(at(place)).addTo(current));
+      const marker = new Marker({ element: draw(pin, click) });
+      markers.current.set(key, { marker: marker.setLngLat(at(pin.place)).addTo(current), drawn });
     }
 
     current.getSource<GeoJSONSource>("free")?.setData({
@@ -198,7 +249,10 @@ export default function CityMap({ picture, selected, onSelect }: Props) {
       fitted.current = subject;
       const bounds = new LngLatBounds();
       for (const point of points) bounds.extend(point);
-      current.fitBounds(bounds, { padding: 70, maxZoom: 14, duration: 500 });
+      // A large map has the alerts at its top and the legend at its bottom.
+      const edge = current.getContainer().clientHeight > 500 ? 120 : 50;
+      const padding = { top: edge, bottom: edge, left: 70, right: 70 };
+      current.fitBounds(bounds, { padding, maxZoom: 14, duration: 500 });
     }
   }, [picture, ready, selected]);
 
@@ -209,5 +263,5 @@ export default function CityMap({ picture, selected, onSelect }: Props) {
       </p>
     );
   }
-  return <div ref={box} className="h-full w-full rounded-lg" />;
+  return <div ref={box} className="h-full w-full" />;
 }

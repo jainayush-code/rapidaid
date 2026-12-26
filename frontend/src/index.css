@@ -1,23 +1,248 @@
 @import "tailwindcss";
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+@import "@fontsource/barlow-semi-condensed/600.css";
+@import "@fontsource/barlow-semi-condensed/700.css";
 
-/* Red is reserved for P1 cases and failures. Always pair a colour with words. */
+/* The colours of ambulance livery. What each one means is in docs/design.md. */
 @theme {
-  --color-page: #f6f7f9;
-  --color-ink: #16202e;
-  --color-quiet: #526070;
-  --color-line: #d5dbe3;
-  --color-action: #1d5fbf;
-  --color-critical: #c02626;
-  --color-warning: #8a5a00;
-  --color-good: #1c7048;
+  --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --font-sign: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+
+  --color-page: #f1f5f3;
+  --color-card: #ffffff;
+  --color-sunk: #e8efec;
+  --color-ink: #10211f;
+  --color-quiet: #4b5f5b;
+  --color-line: #d2dcd8;
+  --color-edge: #7a8e89; /* around things people can press or type in */
+
+  --color-livery: #00664a;
+  --color-pick: #ffd42e;
+  --color-on-pick: #10211f;
+  --color-action: #00664a;
+  --color-on-action: #ffffff;
+
+  --color-critical: #b81c1a; /* red as text */
+  --color-alarm: #c4201d; /* red as a surface, under white text */
+  --color-serious: #ff8f45; /* P2, under dark text */
+  --color-warning: #8f4300;
+  --color-good: #006b4d;
+  --color-trip: #1f5fd0;
+
   /* One fixed colour per dispatch strategy, tested for colour blindness. */
   --color-nearest: #257de0;
   --color-priority: #f47230;
   --color-batch: #00b894;
   --color-diversion: #f2a600;
+
+  --animate-enter: enter 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-breathe: breathe 2s ease-in-out infinite;
+  --animate-ring: ring 1.8s ease-out infinite;
+  --animate-beacon: beacon 900ms steps(2, jump-none) infinite;
+  --animate-road: road 900ms linear infinite;
+  --animate-skyline: skyline 60s linear infinite;
+  --animate-suspension: suspension 700ms ease-in-out infinite;
+  --animate-wheel: wheel 900ms linear infinite;
+  --animate-search: search 2.4s ease-in-out infinite;
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes breathe {
+    50% {
+      opacity: 0.35;
+    }
+  }
+  @keyframes ring {
+    from {
+      opacity: 0.8;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(2.1);
+    }
+  }
+  @keyframes beacon {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0.25;
+    }
+  }
+  @keyframes road {
+    to {
+      transform: translateX(-80px);
+    }
+  }
+  @keyframes skyline {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes suspension {
+    50% {
+      transform: translateY(-1.5px);
+    }
+  }
+  @keyframes wheel {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes search {
+    0%,
+    100% {
+      left: 0;
+    }
+    50% {
+      left: 70%;
+    }
+  }
 }
 
-body {
-  background: var(--color-page);
-  color: var(--color-ink);
+:root {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-page: #0a161c;
+  --color-card: #12232c;
+  --color-sunk: #0d1c24;
+  --color-ink: #edf5f3;
+  --color-quiet: #a3b7b9;
+  --color-line: #263f4a;
+  --color-edge: #5f7f8a;
+
+  --color-action: #ffd42e;
+  --color-on-action: #10211f;
+
+  --color-critical: #ff948d;
+  --color-alarm: #d42a26;
+  --color-warning: #ffb070;
+  --color-good: #58dba9;
+  --color-trip: #86b4ff;
+  --color-diversion: #cf8a00;
+}
+
+@layer base {
+  body {
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-sign);
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-trip);
+    outline-offset: 2px;
+  }
+}
+
+/* The squares on the side of an ambulance. */
+@utility livery {
+  --square: 8px;
+  height: calc(var(--square) * 2);
+  background:
+    conic-gradient(
+      var(--color-pick) 25%,
+      var(--color-livery) 0 50%,
+      var(--color-pick) 0 75%,
+      var(--color-livery) 0
+    )
+    0 0 / calc(var(--square) * 4) calc(var(--square) * 2);
+}
+
+/* Map markers. MapLibre places them, so they are plain elements outside React. */
+.pin {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  color: #fff;
+  font: 700 13px / 1.2 var(--font-sign);
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+}
+.pin svg {
+  width: 15px;
+  height: 15px;
+}
+.pin-unit {
+  background: #1f5fd0;
+}
+.pin-lost {
+  background: #56686f;
+}
+.pin-hospital {
+  border-radius: 6px;
+  background: #fff;
+  color: #10211f;
+  border-color: #00664a;
+}
+.pin-hospital b {
+  color: #00664a;
+}
+.pin-case {
+  background: #56686f;
+}
+.pin-p1 {
+  background: #c4201d;
+}
+.pin-p2 {
+  background: #ff8f45;
+  color: #10211f;
+}
+.pin-chosen {
+  border-color: #ffd42e;
+  box-shadow: 0 0 0 3px #10211f;
+  z-index: 2;
+}
+.pin-p1::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 3px solid #e5322e;
+  border-radius: 999px;
+  animation: var(--animate-ring);
+  pointer-events: none;
+}
+/* Units glide between two reports, but not while the map itself is being moved. */
+.glide .pin-unit {
+  transition: transform 1s linear;
+}
+.maplibregl-popup-content {
+  color: #10211f;
+  font: 600 14px var(--font-sans);
+}
+
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    /* biome-ignore lint/complexity/noImportantStyles: this wish wins over every other style */
+    animation: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: this wish wins over every other style */
+    transition: none !important;
+  }
 }

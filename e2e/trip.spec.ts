@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
 const PASSWORD = process.env.SEED_PASSWORD ?? "local-only-password";
@@ -42,7 +43,7 @@ async function newCaller(browser: Browser): Promise<Page> {
 }
 
 async function sendSos(page: Page, note = "") {
-  await page.getByLabel(/Where are you/).selectOption("Central Station");
+  await page.getByText("Central Station", { exact: true }).click();
   for (const [question, answer] of [
     ["Is the person awake?", "No"],
     ["Are they breathing normally?", "Yes"],
@@ -51,7 +52,7 @@ async function sendSos(page: Page, note = "") {
     const group = page.getByRole("group", { name: question });
     await group.getByText(answer, { exact: true }).click();
   }
-  await page.getByLabel("What happened?").selectOption("Sudden illness");
+  await page.getByText("Sudden illness", { exact: true }).click();
   await page.getByLabel(/Anything the crew/).fill(note);
   await page.getByRole("button", { name: "Send SOS" }).click();
 }
@@ -137,7 +138,7 @@ test("a full trip, seen by everyone involved", async ({ browser }) => {
   await expect(hospital.getByText("The ICU patient has been handed over.").first()).toBeVisible();
   await caller.getByRole("button", { name: "Mark all as read" }).click();
   await expect(caller.getByRole("heading", { name: "Updates", exact: true })).toBeVisible();
-  await dispatcher.reload();
+  await dispatcher.getByRole("button", { name: "Reports" }).click();
   await expect(dispatcher.getByRole("columnheader", { name: "First offer" })).toBeVisible();
 
   await caller.getByRole("button", { name: "Close" }).click();
@@ -312,4 +313,57 @@ test("two reports of one accident are linked, and a caller can undo it", async (
   await expect(second.getByRole("heading", { name: "Finding an ambulance" })).toBeVisible();
   await expect(dispatcher.getByText("Waiting 2")).toBeVisible();
   await expect(dispatcher.getByRole("button", { name: /Maybe the same as/ })).toBeHidden();
+});
+
+/** Contrast, names and structure, in day and night colours, at the size this role really uses. */
+async function expectReadable(page: Page) {
+  const colours = page.getByRole("button", { name: /^Use (day|night) colours$/ });
+  for (const _ of ["first", "second"]) {
+    await page.waitForTimeout(400); // panels slide in, and half-faded text is not the design
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    const found = violations.flatMap(({ id, nodes }) =>
+      nodes.map(({ target, failureSummary }) => `${id}: ${target} ${failureSummary}`),
+    );
+    expect(found).toEqual([]);
+    await colours.click();
+  }
+  const sideways = () => document.documentElement.scrollWidth - window.innerWidth;
+  expect(await page.evaluate(sideways)).toBeLessThanOrEqual(0);
+}
+
+test("callers, drivers and hospitals: everyone can read it, and it fits a phone", async ({ browser }) => {
+  await expectReadable(await open(browser));
+  const caller = await newCaller(browser);
+  await expectReadable(caller);
+  await sendSos(caller);
+  await expect(caller.getByRole("heading", { name: "Finding an ambulance" })).toBeVisible();
+  await expectReadable(caller);
+
+  const driver = await signIn(browser, "driver3");
+  await expectReadable(driver);
+  await driver.getByRole("button", { name: "Go online" }).click();
+  await driver.getByRole("button", { name: "Accept" }).click();
+  await expect(driver.getByText(/km left/)).toBeVisible();
+  await expectReadable(driver);
+
+  const hospital = await signIn(browser, "hospital");
+  await expect(hospital.getByText("ICU bed held.").first()).toBeVisible();
+  await expectReadable(hospital);
+});
+
+test("control room and admin: everyone can read it, and it fits a phone", async ({ browser }) => {
+  await sendSos(await newCaller(browser));
+  const dispatcher = await signIn(browser, "dispatcher", DESK);
+  await expect(dispatcher.getByText("Waiting 1")).toBeVisible();
+  await expectReadable(dispatcher);
+  await dispatcher.setViewportSize(PHONE);
+  await expectReadable(dispatcher);
+  await dispatcher.getByRole("button", { name: "Reports" }).click();
+  await expectReadable(dispatcher);
+
+  const admin = await signIn(browser, "admin");
+  await expect(admin.getByRole("cell").first()).toBeVisible();
+  await expectReadable(admin);
 });

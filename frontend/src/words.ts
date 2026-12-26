@@ -1,4 +1,4 @@
-import type { Decision, Incident, LiveAlert, SimulatedDay, Sos, Strategy } from "./api";
+import type { Decision, Incident, LiveAlert, Role, SimulatedDay, Sos, Strategy } from "./api";
 
 export const KIND: Record<Sos["kind"], string> = {
   accident: "Road accident",
@@ -18,10 +18,29 @@ export const STATUS: Record<Incident["status"], string> = {
   cancelled: "Cancelled",
 };
 
+export const ROLES: Record<Role, string> = {
+  caller: "Caller",
+  driver: "Driver",
+  hospital: "Hospital staff",
+  dispatcher: "Dispatcher",
+  admin: "Admin",
+};
+
 export const BED = { general: "General", trauma: "Trauma", icu: "ICU" } as const;
 
 export function time(value: string) {
   return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
+}
+
+/** Short for today, with the day for anything older. */
+export function when(value: string) {
+  const date = new Date(value);
+  const today = date.toDateString() === new Date().toDateString();
+  return date.toLocaleString(undefined, {
+    ...(today ? {} : { day: "numeric", month: "short" }),
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
 export const ALERT: Record<LiveAlert["kind"], string> = {

@@ -1,48 +1,76 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Ambulance,
+  ChartLine,
+  Hospital as HospitalIcon,
+  type LucideIcon,
+  Plus,
+  ScrollText,
+  Timer,
+  Users as UsersIcon,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { type AuditEntry, api, type Hospital, type Unit, type User } from "../api";
 import { ResponseReport } from "../ResponseReport";
 import { SystemStatus } from "../SystemStatus";
-import { Button, Card, Field, Problem, Select } from "../ui";
-import { time } from "../words";
+import { Button, Card, Field, Loading, Problem, Select, useFilter, Wide } from "../ui";
+import { ROLES, time } from "../words";
 import { Comparison } from "./Comparison";
 
-const TABS = {
-  users: "Users",
-  hospitals: "Hospitals",
-  ambulances: "Ambulances",
-  "audit-log": "Audit log",
-} as const;
-type ListName = keyof typeof TABS;
-const REPORTS = { "response-times": "Response times", strategies: "Strategies" } as const;
-type Tab = ListName | keyof typeof REPORTS;
+type ListName = "users" | "hospitals" | "ambulances" | "audit-log";
+type Tab = ListName | "response-times" | "strategies";
+const TABS: [Tab, string, LucideIcon][] = [
+  ["users", "Users", UsersIcon],
+  ["hospitals", "Hospitals", HospitalIcon],
+  ["ambulances", "Ambulances", Ambulance],
+  ["audit-log", "Audit log", ScrollText],
+  ["response-times", "Response times", Timer],
+  ["strategies", "Strategies", ChartLine],
+];
 
 export function Admin() {
   const [tab, setTab] = useState<Tab>("users");
   return (
-    <>
-      <nav className="flex flex-wrap gap-2" aria-label="Admin sections">
-        {(Object.entries({ ...TABS, ...REPORTS }) as [Tab, string][]).map(([name, label]) => (
-          <Button
+    <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <nav
+        aria-label="Admin sections"
+        className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:sticky lg:top-5 lg:mx-0 lg:grid lg:px-0"
+      >
+        {TABS.map(([name, label, Icon]) => (
+          <button
             key={name}
-            tone={tab === name ? "main" : "plain"}
+            type="button"
             aria-current={tab === name ? "page" : undefined}
             onClick={() => setTab(name)}
+            className={`flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-4 font-semibold transition ${tab === name ? "bg-livery text-white" : "text-quiet hover:bg-sunk hover:text-ink"}`}
           >
+            <Icon aria-hidden="true" className="size-5" />
             {label}
-          </Button>
+          </button>
         ))}
+        <div className="mt-6 hidden border-t border-line pt-5 lg:block">
+          <SystemStatus />
+        </div>
       </nav>
-      {tab === "users" && <Users />}
-      {tab === "hospitals" && <Hospitals />}
-      {tab === "ambulances" && <Ambulances />}
-      {tab === "audit-log" && <AuditLog />}
-      {tab === "response-times" && <ResponseReport />}
-      {tab === "strategies" && <Comparison />}
-      <Card title="System status">
-        <SystemStatus />
-      </Card>
-    </>
+      <div className="grid min-w-0 gap-5">
+        {tab === "users" && <Users />}
+        {tab === "hospitals" && <Hospitals />}
+        {tab === "ambulances" && <Ambulances />}
+        {tab === "audit-log" && <AuditLog />}
+        {tab === "response-times" && <ResponseReport />}
+        {tab === "strategies" && <Comparison />}
+        <Card title="System status" className="lg:hidden">
+          <SystemStatus />
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+/** The list, with the form to add to it beside it on a wide screen. */
+function Beside({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">{children}</div>
   );
 }
 
@@ -50,37 +78,61 @@ function useList<T>(name: ListName) {
   return useQuery({ queryKey: ["admin", name], queryFn: () => api.get<T[]>(`/admin/${name}`) });
 }
 
-type ListProps = { columns: string[]; rows: ReactNode[][] | undefined; error: Error | null };
+type ListProps = {
+  title: string;
+  about?: string;
+  columns: string[];
+  rows: ReactNode[][] | undefined;
+  error: Error | null;
+};
 
-function List({ columns, rows, error }: ListProps) {
-  if (error) return <Problem error={error} />;
-  if (!rows) return <p role="status">Loading…</p>;
-  if (rows.length === 0) return <p className="text-quiet">Nothing here yet.</p>;
+function List({ title, about, columns, rows, error }: ListProps) {
+  const filter = useFilter("Filter this list");
+  const found = rows?.filter((row) => row.join(" ").toLowerCase().includes(filter.text));
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left">
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th key={column} className="py-2 pr-4 text-sm font-normal text-quiet">
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={String(row[0])} className="border-t border-line">
-              {row.map((cell, index) => (
-                <td key={columns[index]} className="py-2 pr-4">
-                  {cell}
-                </td>
+    <Card title={title} side={rows && rows.length > 0 && filter.field}>
+      {about && <p className="text-quiet">{about}</p>}
+      {error && <Problem error={error} />}
+      {!rows && !error && <Loading>Loading…</Loading>}
+      {rows?.length === 0 && <p className="text-quiet">Nothing here yet.</p>}
+      {rows && rows.length > 0 && found?.length === 0 && (
+        <p className="text-quiet">Nothing matches “{filter.text}”.</p>
+      )}
+      {found && found.length > 0 && (
+        <Wide label={title}>
+          <table className="w-full text-left">
+            <thead>
+              <tr className="border-b-2 border-line">
+                {columns.map((column) => (
+                  <th
+                    key={column}
+                    scope="col"
+                    className="py-2 pr-4 text-sm font-semibold text-quiet"
+                  >
+                    {column}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {found.map((row) => (
+                <tr key={String(row[0])} className="border-b border-line hover:bg-sunk">
+                  {row.map((cell, index) => (
+                    <td
+                      key={columns[index]}
+                      className={`max-w-80 truncate py-2.5 pr-4 ${index === 0 ? "font-semibold" : ""}`}
+                      title={typeof cell === "string" ? cell : undefined}
+                    >
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
               ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+            </tbody>
+          </table>
+        </Wide>
+      )}
+    </Card>
   );
 }
 
@@ -104,25 +156,17 @@ function AddForm({ name, title, body, children }: FormProps) {
         {children}
         <Problem error={add.error} />
         {add.isSuccess && (
-          <p role="status" className="text-good">
+          <p role="status" className="animate-enter font-semibold text-good">
             Added.
           </p>
         )}
-        <Button type="submit" tone="main" disabled={add.isPending}>
+        <Button type="submit" tone="main" icon={Plus} disabled={add.isPending}>
           Add
         </Button>
       </form>
     </Card>
   );
 }
-
-const ROLES = {
-  caller: "Caller",
-  driver: "Driver",
-  hospital: "Hospital staff",
-  dispatcher: "Dispatcher",
-  admin: "Admin",
-};
 
 function Users() {
   const users = useList<User>("users");
@@ -133,19 +177,18 @@ function Users() {
   const [hospital, setHospital] = useState("");
   const names = Object.fromEntries((hospitals.data ?? []).map((h) => [h.id, h.name]));
   return (
-    <>
-      <Card title="Users">
-        <List
-          columns={["ID", "Email", "Role", "Hospital"]}
-          rows={users.data?.map((u) => [
-            u.id,
-            u.email,
-            ROLES[u.role],
-            u.hospital_id ? names[u.hospital_id] : "",
-          ])}
-          error={users.error}
-        />
-      </Card>
+    <Beside>
+      <List
+        title="Users"
+        columns={["ID", "Email", "Role", "Hospital"]}
+        rows={users.data?.map((u) => [
+          u.id,
+          u.email,
+          ROLES[u.role],
+          u.hospital_id ? names[u.hospital_id] : "",
+        ])}
+        error={users.error}
+      />
       <AddForm
         name="users"
         title="Add a user"
@@ -179,7 +222,7 @@ function Users() {
           <Select label="Hospital" value={hospital} onChange={setHospital} options={names} />
         )}
       </AddForm>
-    </>
+    </Beside>
   );
 }
 
@@ -190,14 +233,13 @@ function Hospitals() {
   const [longitude, setLongitude] = useState("");
   const [specialties, setSpecialties] = useState("");
   return (
-    <>
-      <Card title="Hospitals">
-        <List
-          columns={["ID", "Name", "Specialties"]}
-          rows={hospitals.data?.map((h) => [h.id, h.name, h.specialties?.join(", ") || "None"])}
-          error={hospitals.error}
-        />
-      </Card>
+    <Beside>
+      <List
+        title="Hospitals"
+        columns={["ID", "Name", "Specialties"]}
+        rows={hospitals.data?.map((h) => [h.id, h.name, h.specialties?.join(", ") || "None"])}
+        error={hospitals.error}
+      />
       <AddForm
         name="hospitals"
         title="Add a hospital"
@@ -239,7 +281,7 @@ function Hospitals() {
           onChange={(event) => setSpecialties(event.target.value)}
         />
       </AddForm>
-    </>
+    </Beside>
   );
 }
 
@@ -256,19 +298,18 @@ function Ambulances() {
   const taken = new Set(units.data?.map((unit) => unit.driver_id));
   const free = drivers.filter((user) => !taken.has(user.id));
   return (
-    <>
-      <Card title="Ambulances">
-        <List
-          columns={["Unit", "Equipment", "Status", "Driver"]}
-          rows={units.data?.map((unit) => [
-            unit.registration,
-            EQUIPMENT[unit.equipment],
-            unit.status,
-            unit.driver_id ? emails[unit.driver_id] : "None",
-          ])}
-          error={units.error}
-        />
-      </Card>
+    <Beside>
+      <List
+        title="Ambulances"
+        columns={["Unit", "Equipment", "Status", "Driver"]}
+        rows={units.data?.map((unit) => [
+          unit.registration,
+          EQUIPMENT[unit.equipment],
+          unit.status,
+          unit.driver_id ? emails[unit.driver_id] : "None",
+        ])}
+        error={units.error}
+      />
       <AddForm
         name="ambulances"
         title="Add an ambulance"
@@ -289,26 +330,25 @@ function Ambulances() {
           options={Object.fromEntries(free.map((user) => [user.id, user.email]))}
         />
       </AddForm>
-    </>
+    </Beside>
   );
 }
 
 function AuditLog() {
   const entries = useList<AuditEntry>("audit-log");
   return (
-    <Card title="Audit log">
-      <p className="text-quiet">The latest 50 entries. They cannot be edited or deleted.</p>
-      <List
-        columns={["ID", "Time", "By user", "Action", "Target"]}
-        rows={entries.data?.map((entry) => [
-          entry.id,
-          time(entry.at),
-          entry.actor_id,
-          entry.action,
-          entry.target,
-        ])}
-        error={entries.error}
-      />
-    </Card>
+    <List
+      title="Audit log"
+      about="The latest 50 entries. They cannot be edited or deleted."
+      columns={["ID", "Time", "By user", "Action", "Target"]}
+      rows={entries.data?.map((entry) => [
+        entry.id,
+        time(entry.at),
+        entry.actor_id,
+        entry.action,
+        entry.target,
+      ])}
+      error={entries.error}
+    />
   );
 }

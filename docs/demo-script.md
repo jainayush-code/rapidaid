@@ -7,7 +7,8 @@ docker compose --profile demo up --build
 ```
 
 Open the control room in one window (`dispatcher@example.com`), a phone-sized window as
-`caller@example.com`, and have a terminal ready.
+`caller@example.com`, and have a terminal ready. The control room is dark and the caller's screen
+is light on purpose: `docs/design.md` says why.
 
 | Time | Show | Say |
 |---|---|---|

@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { Ambulance, BedDouble, Check, MapPin, WifiOff } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ApiError, api, type Incident, type LivePicture, type Place, type Sos } from "../api";
 import { minutes } from "../geo";
 import { LiveMap } from "../LiveMap";
 import { useLivePicture, useNow } from "../live";
 import { Updates } from "../Updates";
-import { Button, Card, Problem, Select, Stale } from "../ui";
+import { Button, Card, Journey, KindIcon, Loading, Problem, Stale } from "../ui";
 import { KIND } from "../words";
 
 const UNDO_SECONDS = 5;
@@ -51,7 +52,7 @@ export function Caller() {
     if (latest && !isOver(latest)) setWatching(latest.id);
   }, [latest]);
 
-  if (incidents.isPending) return <p role="status">Loading…</p>;
+  if (incidents.isPending) return <Loading>Loading…</Loading>;
   // Also after a reload: only the caller knows whether theirs really was the same emergency.
   const linked = latest?.duplicate_of != null && latest.id !== closed;
   if (latest && (!isOver(latest) || latest.id === watching || linked)) {
@@ -68,7 +69,6 @@ export function Caller() {
             setClosed(latest.id);
           }}
         />
-        <Updates />
       </>
     );
   }
@@ -100,76 +100,137 @@ function SosForm({ onSent }: { onSent: () => void }) {
     },
   });
 
+  const asked = [
+    place,
+    ...Object.keys(QUESTIONS).map((name) => answers[name as keyof Answers]),
+    kind,
+  ];
+  const missing = asked.filter((answer) => !answer).length;
+  const failed = send.error && (!(send.error instanceof ApiError) || send.error.status >= 500);
+
   return (
-    <Card title="Get help">
-      <form
-        className="grid gap-5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const where = PLACES[place];
-          if (!where) return;
-          const all = { ...answers, kind } as Pick<Sos, keyof typeof QUESTIONS | "kind">;
-          send.mutate({ ...where, ...all, note: note.trim() || null });
-        }}
-      >
-        <Select
-          label="Where are you? (places in the demo city)"
-          value={place}
-          onChange={setPlace}
-          options={Object.fromEntries(Object.keys(PLACES).map((name) => [name, name]))}
-        />
-        {Object.entries(QUESTIONS).map(([name, question]) => (
-          <fieldset key={name}>
-            <legend className="mb-1">{question}</legend>
-            <div className="grid grid-cols-3 gap-2">
-              {Object.entries(ANSWERS).map(([value, text]) => (
-                <label
-                  key={value}
-                  className="grid min-h-12 cursor-pointer place-items-center rounded-lg border border-line font-semibold has-checked:bg-ink has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-action"
-                >
-                  <input
-                    type="radio"
-                    name={name}
-                    required
-                    className="sr-only"
-                    checked={answers[name as keyof Answers] === value}
-                    onChange={() => setAnswers({ ...answers, [name]: value })}
-                  />
-                  {text}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        ))}
-        <Select label="What happened?" value={kind} onChange={setKind} options={KIND} />
-        <label className="grid gap-1">
-          Anything the crew should know? (optional)
-          <textarea
-            maxLength={500}
-            rows={2}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            className="rounded-lg border border-line bg-white p-3"
-          />
-        </label>
-        {send.error && (!(send.error instanceof ApiError) || send.error.status >= 500) ? (
-          <div role="alert" className="rounded-lg border-2 border-critical p-4">
-            <p className="text-lg font-bold text-critical">Your request was not sent.</p>
-            <p>
-              Do not wait for this app. Phone your local emergency number now, then try again here
-              if you can.
-            </p>
+    <form
+      className="mx-auto grid w-full max-w-2xl gap-6"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const where = PLACES[place];
+        if (!where) return;
+        const all = { ...answers, kind } as Pick<Sos, keyof typeof QUESTIONS | "kind">;
+        send.mutate({ ...where, ...all, note: note.trim() || null });
+      }}
+    >
+      <div>
+        <h2 className="text-4xl font-bold">Get help</h2>
+        <p className="mt-1 text-lg text-quiet">
+          Five taps, then press SOS. If you do not know, choose “Not sure”.
+        </p>
+      </div>
+      <Question legend="Where are you? (places in the demo city)" done={place !== ""}>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {Object.keys(PLACES).map((name) => (
+            <Choice key={name} group="place" picked={place === name} onPick={() => setPlace(name)}>
+              <MapPin aria-hidden="true" className="size-5" />
+              {name}
+            </Choice>
+          ))}
+        </div>
+      </Question>
+      <Question legend="What happened?" done={kind !== ""}>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {(Object.keys(KIND) as Sos["kind"][]).map((name) => (
+            <Choice key={name} group="kind" picked={kind === name} onPick={() => setKind(name)}>
+              <KindIcon kind={name} className="size-6" />
+              {KIND[name]}
+            </Choice>
+          ))}
+        </div>
+      </Question>
+      {Object.entries(QUESTIONS).map(([name, question]) => (
+        <Question key={name} legend={question} done={answers[name as keyof Answers] !== undefined}>
+          <div className="grid grid-cols-3 gap-2">
+            {Object.entries(ANSWERS).map(([value, text]) => (
+              <Choice
+                key={value}
+                group={name}
+                picked={answers[name as keyof Answers] === value}
+                onPick={() => setAnswers({ ...answers, [name]: value })}
+              >
+                {text}
+              </Choice>
+            ))}
           </div>
-        ) : (
-          <Problem error={send.error} />
-        )}
-        <Button type="submit" tone="danger" className="min-h-24 text-2xl" disabled={send.isPending}>
+        </Question>
+      ))}
+      <label className="grid gap-2 text-lg font-semibold">
+        Anything the crew should know? (optional)
+        <textarea
+          maxLength={500}
+          rows={2}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          className="rounded-lg border border-edge bg-card p-3 text-base font-normal"
+        />
+      </label>
+      {failed ? (
+        <div role="alert" className="animate-enter rounded-xl border-2 border-alarm bg-card p-4">
+          <p className="text-xl font-bold text-critical">Your request was not sent.</p>
+          <p>
+            Do not wait for this app. Phone your local emergency number now, then try again here if
+            you can.
+          </p>
+        </div>
+      ) : (
+        <Problem error={send.error} />
+      )}
+      <div className="sticky bottom-0 -mx-4 grid gap-2 border-t border-line bg-page px-4 pt-3 pb-4 sm:mx-0 sm:px-0">
+        <p className="text-center text-quiet">
+          {missing === 0
+            ? "Ready to send"
+            : `${missing} ${missing === 1 ? "answer" : "answers"} left`}
+        </p>
+        <Button
+          type="submit"
+          tone="danger"
+          className="min-h-18 rounded-2xl font-sign text-3xl"
+          disabled={send.isPending}
+        >
           {send.isPending ? "Sending…" : "Send SOS"}
         </Button>
-      </form>
-    </Card>
+      </div>
+    </form>
   );
 }
+
+function Question({ legend, done, children }: QuestionProps) {
+  return (
+    <fieldset>
+      <legend className="mb-2 flex items-center gap-2 text-lg font-semibold">
+        {legend}
+        {done && <Check aria-hidden="true" className="size-5 animate-enter text-good" />}
+      </legend>
+      {children}
+    </fieldset>
+  );
+}
+type QuestionProps = { legend: string; done: boolean; children: ReactNode };
+
+/** A radio button as a large tile, for a shaking thumb. */
+function Choice({ group, picked, onPick, children }: ChoiceProps) {
+  return (
+    <label className="relative flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-edge bg-card px-2 py-2.5 text-center leading-tight font-semibold transition active:scale-[0.97] has-checked:border-pick has-checked:bg-[#10211f] has-checked:text-pick has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-trip">
+      <input
+        type="radio"
+        name={group}
+        required
+        className="absolute inset-0 cursor-pointer opacity-0"
+        checked={picked}
+        onChange={onPick}
+      />
+      {children}
+    </label>
+  );
+}
+type ChoiceProps = { group: string; picked: boolean; onPick: () => void; children: ReactNode };
 
 function explain(incident: Incident): [string, string] {
   const waiting = incident.status === "requested" || incident.status === "offered";
@@ -222,11 +283,16 @@ function Arrival({ incident, picture, connected }: Omit<TrackingProps, "sentAt" 
   const live = picture?.incidents.find((one) => one.id === incident.id);
   const unit = picture?.units.find((one) => one.id === live?.unit_id);
   if (!connected) {
-    return <p className="text-warning">Live updates paused. Your request is safe. Reconnecting…</p>;
+    return (
+      <p className="flex items-center gap-2 font-semibold text-warning">
+        <WifiOff aria-hidden="true" className="size-5 shrink-0" />
+        Live updates paused. Your request is safe. Reconnecting…
+      </p>
+    );
   }
   if (unit && unit.seen_seconds_ago > 30) {
     return (
-      <p className="text-warning">
+      <p className="font-semibold text-warning">
         No signal from the ambulance for {unit.seen_seconds_ago} seconds. The dispatcher is told if
         this goes on.
       </p>
@@ -234,9 +300,11 @@ function Arrival({ incident, picture, connected }: Omit<TrackingProps, "sentAt" 
   }
   if (!live || live.eta_seconds === null) return null;
   return (
-    <p>
-      <strong className="text-3xl">{minutes(live.eta_seconds)}</strong>{" "}
-      <span className="text-quiet">
+    <p className="flex flex-wrap items-baseline gap-x-3">
+      <strong className="font-sign text-7xl leading-none text-good">
+        {minutes(live.eta_seconds)}
+      </strong>{" "}
+      <span className="text-lg text-quiet">
         {live.status === "to_hospital" ? "to the hospital" : "until it reaches you"}
       </span>
     </p>
@@ -262,60 +330,117 @@ function Tracking({ incident, picture, connected, sentAt, onClose }: TrackingPro
   const canCancel =
     !isOver(incident) && incident.status !== "to_hospital" && !incident.patient_aboard;
 
+  const showMap = !isOver(incident) && incident.unit !== null && incident.status !== "offered";
+  const searching = ["requested", "offered"].includes(incident.status);
   return (
-    <Card>
-      <div role="status">
-        <h2 className="text-2xl font-bold">{title}</h2>
-        <p className="mt-1 text-quiet">{detail}</p>
-      </div>
-      {!isOver(incident) && (
-        <>
+    <div
+      className={`grid items-start gap-5 ${showMap ? "lg:grid-cols-[26rem_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr]" : "mx-auto w-full max-w-2xl"}`}
+    >
+      <Card className="gap-5">
+        <div role="status">
+          <h2 className="text-3xl font-bold">{title}</h2>
+          <p className="mt-1 text-lg text-quiet">{detail}</p>
+        </div>
+        {!isOver(incident) && (
           <Arrival incident={incident} picture={picture} connected={connected} />
-          {incident.unit && incident.status !== "offered" && (
-            <div className="h-72">
-              <LiveMap picture={picture} selected={incident.id} />
+        )}
+        {searching && <Searching />}
+        <Journey status={incident.status} art />
+        {(incident.unit || incident.hospital) && (
+          <dl className="grid gap-3 rounded-lg bg-sunk p-4">
+            {incident.unit && (
+              <Fact icon={<Ambulance aria-hidden="true" />} name="Ambulance">
+                {incident.unit}
+              </Fact>
+            )}
+            {incident.hospital && (
+              <Fact
+                icon={<BedDouble aria-hidden="true" />}
+                name={isOver(incident) ? "Hospital" : "Hospital, with a bed held for you"}
+              >
+                {incident.hospital}
+              </Fact>
+            )}
+          </dl>
+        )}
+        {incident.duplicate_of !== null && (
+          <Button
+            tone="danger"
+            className="min-h-14 text-lg"
+            disabled={different.isPending}
+            onClick={() => different.mutate()}
+          >
+            Mine is a different emergency
+          </Button>
+        )}
+        <Problem error={cancel.error ?? different.error} />
+        {isOver(incident) && <Button onClick={onClose}>Close</Button>}
+        {canCancel && undo > 0 && (
+          <Button onClick={() => cancel.mutate()} disabled={cancel.isPending}>
+            Undo ({undo})
+          </Button>
+        )}
+        {canCancel &&
+          undo <= 0 &&
+          (sure ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Button tone="danger" onClick={() => cancel.mutate()} disabled={cancel.isPending}>
+                Yes, cancel
+              </Button>
+              <Button onClick={() => setSure(false)}>Keep it</Button>
             </div>
-          )}
-        </>
-      )}
-      <dl className="grid gap-3">
-        {incident.unit && (
-          <div>
-            <dt className="text-sm text-quiet">Ambulance</dt>
-            <dd className="font-semibold">{incident.unit}</dd>
-          </div>
-        )}
-        {incident.hospital && (
-          <div>
-            <dt className="text-sm text-quiet">Hospital, with a bed held for you</dt>
-            <dd className="font-semibold">{incident.hospital}</dd>
-          </div>
-        )}
-      </dl>
-      {incident.duplicate_of !== null && (
-        <Button tone="danger" disabled={different.isPending} onClick={() => different.mutate()}>
-          Mine is a different emergency
-        </Button>
-      )}
-      <Problem error={cancel.error ?? different.error} />
-      {isOver(incident) && <Button onClick={onClose}>Close</Button>}
-      {canCancel && undo > 0 && (
-        <Button onClick={() => cancel.mutate()} disabled={cancel.isPending}>
-          Undo ({undo})
-        </Button>
-      )}
-      {canCancel &&
-        undo <= 0 &&
-        (sure ? (
-          <div className="grid grid-cols-2 gap-2">
-            <Button tone="danger" onClick={() => cancel.mutate()} disabled={cancel.isPending}>
-              Yes, cancel
+          ) : (
+            <Button tone="quiet" className="text-quiet" onClick={() => setSure(true)}>
+              Cancel request
             </Button>
-            <Button onClick={() => setSure(false)}>Keep it</Button>
-          </div>
-        ) : (
-          <Button onClick={() => setSure(true)}>Cancel request</Button>
+          ))}
+      </Card>
+      {showMap && (
+        <div className="h-80 overflow-hidden rounded-xl border border-line bg-card lg:sticky lg:top-5 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:h-[calc(100dvh-9rem)]">
+          <LiveMap picture={picture} selected={incident.id} />
+        </div>
+      )}
+      {(searching || incident.status === "accepted") && !incident.patient_aboard && <GetReady />}
+      <Updates />
+    </div>
+  );
+}
+
+function Fact({ icon, name, children }: { icon: ReactNode; name: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 [&_svg]:row-span-2 [&_svg]:size-6 [&_svg]:text-quiet">
+      {icon}
+      <dt className="text-sm text-quiet">{name}</dt>
+      <dd className="col-start-2 text-lg font-semibold">{children}</dd>
+    </div>
+  );
+}
+
+function Searching() {
+  return (
+    <div aria-hidden="true" className="relative h-1.5 overflow-hidden rounded-full bg-line">
+      <div className="absolute inset-y-0 w-[30%] animate-search rounded-full bg-good" />
+    </div>
+  );
+}
+
+/** Practical things only. Medical advice belongs to the crew. */
+function GetReady() {
+  return (
+    <Card title="While you wait">
+      <ul className="grid gap-2">
+        {[
+          "Keep your phone on and near you",
+          "Open the gate or the door",
+          "Ask someone to wave to the ambulance",
+          "Collect any medicines the person takes",
+        ].map((step) => (
+          <li key={step} className="flex items-start gap-3">
+            <Check aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-good" />
+            {step}
+          </li>
         ))}
+      </ul>
     </Card>
   );
 }

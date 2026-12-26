@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type ResponseTimes } from "./api";
-import { Button, Card, Problem, Severity } from "./ui";
+import { Card, Problem, Severity, Wide } from "./ui";
 
 const PERIODS = { 24: "24 hours", 168: "7 days", 720: "30 days" } as const;
 type Spread = ResponseTimes["severities"][number]["first_offer"];
@@ -15,8 +15,8 @@ export function duration(seconds: number | null) {
 
 function Cell({ spread }: { spread: Spread }) {
   return (
-    <td className="py-2 pr-4">
-      {duration(spread.median)}
+    <td className="py-2 pr-4 whitespace-nowrap">
+      <span className="font-sign text-xl font-bold">{duration(spread.median)}</span>
       {spread.p90 !== null && (
         <span className="block text-sm text-quiet">90% within {duration(spread.p90)}</span>
       )}
@@ -34,26 +34,31 @@ export function ResponseReport() {
   });
   const { accepted = 0, rejected = 0, expired = 0 } = report.data?.offers ?? {};
   return (
-    <Card title="Response times">
-      <fieldset className="flex flex-wrap gap-2">
-        <legend className="sr-only">Period</legend>
-        {([24, 168, 720] as const).map((period) => (
-          <Button
-            key={period}
-            aria-pressed={hours === period}
-            tone={hours === period ? "main" : "plain"}
-            onClick={() => setHours(period)}
-          >
-            {PERIODS[period]}
-          </Button>
-        ))}
-      </fieldset>
+    <Card
+      title="Response times"
+      side={
+        <fieldset className="flex gap-1 rounded-xl bg-sunk p-1">
+          <legend className="sr-only">Period</legend>
+          {([24, 168, 720] as const).map((period) => (
+            <button
+              key={period}
+              type="button"
+              aria-pressed={hours === period}
+              onClick={() => setHours(period)}
+              className={`min-h-10 rounded-lg px-3 font-semibold transition ${hours === period ? "bg-card text-ink shadow-sm ring-1 ring-line" : "text-quiet hover:text-ink"}`}
+            >
+              {PERIODS[period]}
+            </button>
+          ))}
+        </fieldset>
+      }
+    >
       <Problem error={report.error} />
       {report.data?.severities.length === 0 && (
         <p className="text-quiet">No incidents in this period.</p>
       )}
       {report.data && report.data.severities.length > 0 && (
-        <div className="overflow-x-auto">
+        <Wide label="Response times">
           <table className="w-full text-left">
             <caption className="pb-2 text-left text-sm text-quiet">
               Time since the SOS. The large number is the median: half were faster.
@@ -83,11 +88,22 @@ export function ResponseReport() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Wide>
       )}
-      <p>
-        Offers: {accepted} accepted, {rejected} rejected, {expired} not answered.
-      </p>
+      <dl className="grid grid-cols-3 gap-2 *:flex *:flex-col-reverse *:rounded-lg *:bg-sunk *:px-3 *:py-2 [&_dd]:font-sign [&_dd]:text-3xl [&_dd]:font-bold [&_dt]:text-sm [&_dt]:text-quiet">
+        <div>
+          <dt>Offers accepted</dt>
+          <dd>{accepted}</dd>
+        </div>
+        <div>
+          <dt>Offers rejected</dt>
+          <dd>{rejected}</dd>
+        </div>
+        <div>
+          <dt>Offers not answered</dt>
+          <dd>{expired}</dd>
+        </div>
+      </dl>
     </Card>
   );
 }
