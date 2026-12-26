@@ -8,6 +8,8 @@ to which hospital, when emergencies outnumber both.
 **[Try the live demo](https://43-204-76-214.sslip.io)**: press "See the control room". No account
 needed. It runs on one small server, so please be patient if several people visit at once.
 
+**[Read the complete guide](docs/user-guide.md)**: every feature, step by step, for each role.
+
 ![The control room during a major accident: a queue of cases, moving ambulances on a map, and the reasons for the chosen unit](docs/images/control-room.png)
 
 Each role gets the screen its situation needs. Below: a caller waiting, and a driver with a new
@@ -172,6 +174,7 @@ Load test, on a separate copy: `python load-tests/run.py`. Simulator, from `back
 | `load-tests` | One busy minute against the whole system, with results |
 | `infra` | Dashboards and alert rules, and Terraform for a live server |
 | `docs/decisions` | Why the system is built this way |
+| `docs/user-guide.md` | Every feature and how to use it, for each role |
 | `docs/design.md` | One screen per role: colours, type, movement and why |
 | `docs/engineering-log.md` | Bugs, causes and fixes |
 | `docs/demo-script.md` | A two-minute tour |
