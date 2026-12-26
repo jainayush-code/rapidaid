@@ -30,6 +30,20 @@
     "missed_p1": 2,
     "minor": 51,
     "false_alarms": 0
+   },
+   "model": {
+    "serious": 57,
+    "missed": 2,
+    "missed_p1": 2,
+    "minor": 51,
+    "false_alarms": 0
+   },
+   "both": {
+    "serious": 57,
+    "missed": 0,
+    "missed_p1": 0,
+    "minor": 51,
+    "false_alarms": 0
    }
   },
   "indirect": {
@@ -44,6 +58,20 @@
     "serious": 20,
     "missed": 19,
     "missed_p1": 10,
+    "minor": 8,
+    "false_alarms": 3
+   },
+   "model": {
+    "serious": 20,
+    "missed": 4,
+    "missed_p1": 1,
+    "minor": 8,
+    "false_alarms": 0
+   },
+   "both": {
+    "serious": 20,
+    "missed": 4,
+    "missed_p1": 1,
     "minor": 8,
     "false_alarms": 3
    }
@@ -64,6 +92,20 @@
     "missed_p1": 1,
     "minor": 17,
     "false_alarms": 0
+   },
+   "model": {
+    "serious": 19,
+    "missed": 1,
+    "missed_p1": 1,
+    "minor": 17,
+    "false_alarms": 0
+   },
+   "both": {
+    "serious": 19,
+    "missed": 0,
+    "missed_p1": 0,
+    "minor": 17,
+    "false_alarms": 0
    }
   },
   "hi": {
@@ -78,6 +120,20 @@
     "serious": 19,
     "missed": 1,
     "missed_p1": 1,
+    "minor": 17,
+    "false_alarms": 0
+   },
+   "model": {
+    "serious": 19,
+    "missed": 0,
+    "missed_p1": 0,
+    "minor": 17,
+    "false_alarms": 0
+   },
+   "both": {
+    "serious": 19,
+    "missed": 0,
+    "missed_p1": 0,
     "minor": 17,
     "false_alarms": 0
    }
@@ -96,8 +152,31 @@
     "missed_p1": 0,
     "minor": 17,
     "false_alarms": 0
+   },
+   "model": {
+    "serious": 19,
+    "missed": 1,
+    "missed_p1": 1,
+    "minor": 17,
+    "false_alarms": 0
+   },
+   "both": {
+    "serious": 19,
+    "missed": 0,
+    "missed_p1": 0,
+    "minor": 17,
+    "false_alarms": 0
    }
   }
  },
- "model_run": null
+ "model_run": {
+  "model": "an open model with 120 billion parameters",
+  "calls": 136,
+  "unusable": 0,
+  "seconds_median": 0.48,
+  "seconds_p95": 0.67,
+  "tokens_in": 61508,
+  "tokens_out": 12830,
+  "dollars_per_1000_calls": 0.216
+ }
 }

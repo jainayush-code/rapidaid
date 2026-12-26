@@ -36,7 +36,9 @@ switched off, and notes are not even kept.
 ## Results
 
 [How it was measured, and the numbers](../triage.md). In short: on plain wording the word list
-finds nearly everything. When people describe danger in a roundabout way it finds almost nothing.
+finds nearly everything. When people describe danger in a roundabout way it misses 19 of 20 serious
+calls. A language model misses 4 of them, without a false alarm. On plain wording the two miss
+different calls, and together none. That is why both are kept.
 
 ## What it costs
 

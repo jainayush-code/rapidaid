@@ -30,6 +30,8 @@ A serious call is P1 or P2. It counts as missed when it was judged less serious 
 |---|---|---|---|
 | The caller's answers only | 48 of 57 | 21 | 0 of 51 |
 | Answers and word list | 2 of 57 | 2 | 0 of 51 |
+| Answers and language model | 2 of 57 | 2 | 0 of 51 |
+| All three | **0 of 57** | 0 | 0 of 51 |
 
 **Indirect calls**
 
@@ -37,8 +39,26 @@ A serious call is P1 or P2. It counts as missed when it was judged less serious 
 |---|---|---|---|
 | The caller's answers only | 19 of 20 | 10 | 0 of 8 |
 | Answers and word list | 19 of 20 | 10 | 3 of 8 |
+| Answers and language model | **4 of 20** | 1 | 0 of 8 |
+| All three | 4 of 20 | 1 | 3 of 8 |
 
-The language model has not been measured yet.
+The language model was an open one with 120 billion parameters, asked once for each of the 136
+held-out and indirect calls. Half of its answers came within 0.48 seconds and 95% within 0.67. Every
+answer was usable, and 1,000 calls would cost about $0.22.
+
+**What it adds.** On plain wording it misses as many as the word list, but not the same ones, so
+together they miss none. When danger is described indirectly it finds 15 calls more than the word
+list, and it is not fooled by "had a stroke last year, needs a lift".
+
+**What it still misses.** The four indirect calls it judged too mild:
+
+- "it feels like an elephant is on him and his shirt is wet through", in English and in Hinglish. This
+  is how many people describe a heart attack.
+- "There was a rope around his neck, we have just taken him down", in Hinglish. This is the one P1.
+- Confused speech since the morning and a cup slipping from one hand, in Hinglish: signs of a stroke.
+
+Three of the four are in Hindi written with Latin letters. Its instructions were not changed after
+seeing this. That would make the numbers better and the test worthless.
 
 ## How to read this
 

@@ -43,7 +43,8 @@ fixed](load-tests/README.md)
 - **P1 patients reached sooner:** 90% within 19.5 minutes instead of 23.2, by calling a unit back
   from a minor case when that saves at least 5 minutes. Minor cases wait 25 seconds longer.
 - **Fewer serious calls missed:** reading the caller's note, in English and Hindi, cuts missed serious
-  calls from 48 to 2 of 57. When danger is described indirectly it still misses 19 of 20.
+  calls from 48 to 2 of 57. When danger is described indirectly it still misses 19 of 20; with a
+  language model added, 4 of 20.
   [How this was measured, and why it flatters](docs/triage.md)
 - **Shorter waits after a major accident:** matching the whole queue at once cuts the average by
   4%. On an ordinary day it changes nothing.

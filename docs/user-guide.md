@@ -460,8 +460,8 @@ From the caller's answers. The first line that fits counts:
 written with Latin letters. Example: the caller answers that the person is awake, but writes "he is not
 responding". The case becomes P1. A second opinion can only make a case more serious, never less.
 
-A list of words does this. A language model can be added for notes that describe danger indirectly.
-It is off in the live demo. Only a dispatcher can lower a severity.
+A list of words does this. A language model can be added for notes that describe danger indirectly:
+in a test with 20 such calls the list missed 19, and the model 4. It is off in the live demo. Only a dispatcher can lower a severity.
 
 ### Step 2: who is served first?
 
